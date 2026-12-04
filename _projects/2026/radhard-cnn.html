@@ -116,15 +116,14 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
 
 <script>
 (function () {
-  /* cards: the chip repo's blocks.toml, read from GitHub on load. DATA is the copy from the last `make site`, used until that answers.
-     LOCAL is set only by a local build that finds a chip checkout (_dev/tracker-local). */
+  /* cards and research log: the chip repo's blocks.toml, read from GitHub on load. DATA is the copy from the last `make site`,
+     used until that answers. LOCAL is set only by a local build that finds a chip checkout (_dev/tracker-local). */
   var DATA = {{ site.data.radhard_cnn.tasks | jsonify }};
   var CARDS = {{ page.cards | jsonify }};
   var LOCAL = {{ site.data.radhard_cnn.local | jsonify }};
-  var THREAD = {{ site.data.radhard_cnn.thread | jsonify }} || [];
   var SYNC = {{ page.sync | jsonify }};
   var CARDS_KEY = 'radhard-cnn-pm-cards';
-  var TYPE_NAME = { research: 'Research', decision: 'Decision', design: 'Design', hardware: 'Hardware', verify: 'Verify', test: 'Test' };
+  var TYPE_NAME = { research: 'Research', decision: 'Decision', design: 'Design', rtl: 'RTL', hardware: 'Hardware', verify: 'Verify', test: 'Test' };
   var STATE_NAME = { done: 'done', doing: 'in progress', review: 'in review', next: 'up next', waiting: 'waiting', later: 'later' };
   var CYCLE = ['todo', 'doing', 'review', 'done'];
   var KEY = 'radhard-cnn-pm-v2';
@@ -139,18 +138,22 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
     return e;
   }
 
-  /* the subset of TOML that hw/pm.py reads: [track] and [track.step] tables, strings, lists of strings */
+  /* the subset of TOML that hw/pm.py reads: [track], [track.step] and [[log]] tables; strings, """ paragraphs, lists of strings */
   function parseCards(text) {
-    var tracks = [], cur = null;
-    text.split(/\r?\n/).forEach(function (raw, n) {
-      var line = raw.trim(), m;
-      if (!line || line.charAt(0) === '#') { return; }
+    var tracks = [], log = [], cur = null, lines = text.split(/\r?\n/), n = 0, m;
+    function fail(what) { throw new Error('line ' + n + ' ' + what); }
+    while (n < lines.length) {
+      var line = lines[n++].trim();
+      if (!line || line.charAt(0) === '#') { continue; }
+      if (line === '[[log]]') {
+        cur = { date: '', kind: '', step: '', title: '', body: '', links: [] };
+        log.push(cur);
+        continue;
+      }
       if ((m = /^\[([\w-]+)(?:\.([\w-]+))?\]$/.exec(line))) {
         var track = tracks.filter(function (t) { return t.id === m[1]; })[0];
         var id = m[2] ? m[1] + '.' + m[2] : m[1];
-        if (m[2] ? !track || track.steps.some(function (s) { return s.id === id; }) : track) {
-          throw new Error('line ' + (n + 1) + ': ' + id + ' is misplaced or repeated');
-        }
+        if (m[2] ? !track || track.steps.some(function (s) { return s.id === id; }) : track) { fail('has ' + id + ' misplaced or repeated'); }
         if (m[2]) {
           cur = { id: id, title: m[2], type: '', status: 'todo', owner: '', note: '', needs: [], files: [] };
           track.steps.push(cur);
@@ -158,21 +161,43 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
           cur = { id: id, title: id, goal: '', steps: [] };
           tracks.push(cur);
         }
-        return;
+        continue;
       }
       m = /^(\w+)\s*=\s*(.+)$/.exec(line);
-      if (!m || !cur) { throw new Error('line ' + (n + 1) + ' is not readable'); }
-      var vals = [], re = /"((?:[^"\\]|\\.)*)"/g, v;
-      while ((v = re.exec(m[2]))) { vals.push(v[1]); }
-      cur[m[1]] = m[2].charAt(0) === '[' ? vals : (vals[0] || '');
+      if (!m || !cur) { fail('is not readable'); }
+      var k = m[1], v = m[2];
+      if (v.slice(0, 3) === '"""') {
+        v = v.slice(3);
+        while (v.indexOf('"""') < 0) {
+          if (n >= lines.length) { fail('has an unclosed """'); }
+          v += '\n' + lines[n++];
+        }
+        cur[k] = v.split('"""')[0].replace(/\s+/g, ' ').trim();
+        continue;
+      }
+      while (v.charAt(0) === '[' && !/\]$/.test(v.trim())) {
+        if (n >= lines.length) { fail('has an unclosed list'); }
+        v += '\n' + lines[n++];
+      }
+      var vals = [], re = /"((?:[^"\\]|\\.)*)"/g, x;
+      while ((x = re.exec(v))) { vals.push(x[1]); }
+      cur[k] = v.charAt(0) === '[' ? vals : (vals[0] || '');
+    }
+    /* a link is its label, then the URL as the last word */
+    log.forEach(function (e) {
+      e.links = e.links.map(function (t) {
+        var u = /^(?:(.*\S)\s+)?(https?:\/\/\S+)$/.exec(t.trim());
+        return u ? { label: u[1] || u[2], url: u[2] } : { label: t, url: '' };
+      });
     });
-    return { tracks: tracks };
+    return { tracks: tracks, log: log };
   }
 
   /* flat index; each step knows its track and the step before it */
-  var TRACKS = [], byId = {}, STEPS = [];
+  var TRACKS = [], byId = {}, STEPS = [], THREAD = [];
   function adopt(data) {
     TRACKS = (data && data.tracks) || [];
+    THREAD = (data && data.log) || [];
     byId = {};
     STEPS = [];
     TRACKS.forEach(function (tr) {
@@ -257,7 +282,8 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
     return allNotes().filter(function (e) { return e.step === id; });
   }
   function allNotes() {
-    var all = THREAD.map(function (e) { return e; }).concat(local.drafts.map(function (d, i) {
+    /* the file is oldest first; the sort is stable, so the newest of a day leads */
+    var all = THREAD.slice().reverse().concat(local.drafts.map(function (d, i) {
       return { date: d.date, kind: d.kind, step: d.step, title: d.title, body: d.body, draft: i };
     }));
     all.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
@@ -496,10 +522,8 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
       var list = el('ul', 'pm-links');
       e.links.forEach(function (l) {
         var item = el('li');
-        var link = el('a', null, l.label || l.url);
-        link.href = l.url;
-        link.target = '_blank';
-        link.rel = 'noopener';
+        var link = el(l.url ? 'a' : 'span', null, l.label || l.url);
+        if (l.url) { link.href = l.url; link.target = '_blank'; link.rel = 'noopener'; }
         item.appendChild(link);
         list.appendChild(item);
       });
@@ -616,18 +640,20 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
     var box = $('pm-drafts');
     box.hidden = !local.drafts.length;
     if (!local.drafts.length) { return; }
-    var yml = local.drafts.map(function (d) {
-      return '- date: ' + d.date + '\n  kind: ' + d.kind + (d.step ? '\n  step: ' + d.step : '') +
-        '\n  title: ' + JSON.stringify(d.title) + '\n  body: ' + JSON.stringify(d.body) + '\n';
+    /* blocks.toml has no escapes */
+    function plain(t) { return String(t).replace(/"/g, "'").replace(/\\/g, '/'); }
+    var toml = local.drafts.map(function (d) {
+      return '[[log]]\ndate = "' + d.date + '"\nkind = "' + d.kind + '"\n' + (d.step ? 'step = "' + d.step + '"\n' : '') +
+        'title = "' + plain(d.title) + '"\nbody = """\n' + plain(d.body) + '\n"""\n';
     }).join('\n');
     box.textContent = '';
     box.appendChild(el('div', null, local.drafts.length + (local.drafts.length > 1 ? ' notes' : ' note') +
-      ' saved in this browser only. To publish, append to _data/radhard_cnn/thread.yml:'));
-    box.appendChild(el('pre', null, yml));
-    var copy = el('button', 'pm-chip', 'Copy YAML');
+      ' saved in this browser only. To publish, append to hw/blocks.toml in the chip repo:'));
+    box.appendChild(el('pre', null, toml));
+    var copy = el('button', 'pm-chip', 'Copy TOML');
     copy.type = 'button';
     copy.addEventListener('click', function () {
-      if (navigator.clipboard) { navigator.clipboard.writeText(yml); copy.textContent = 'Copied'; }
+      if (navigator.clipboard) { navigator.clipboard.writeText(toml); copy.textContent = 'Copied'; }
     });
     box.appendChild(copy);
   }
