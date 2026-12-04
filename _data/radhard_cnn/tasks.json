@@ -1,0 +1,518 @@
+{
+ "tracks": [
+  {
+   "id": "datapath",
+   "title": "Datapath protection",
+   "goal": "Catch a wrong result coming out of the arithmetic",
+   "steps": [
+    {
+     "id": "datapath.survey",
+     "title": "Survey protection schemes",
+     "type": "research",
+     "status": "done",
+     "owner": "",
+     "note": "Duplication, activation clipping, interval shadow, output bound and ABFT compared in analysis/fp16.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "datapath.mechanism",
+     "title": "Choose ABFT",
+     "type": "decision",
+     "status": "review",
+     "owner": "",
+     "note": "Checksum-based check, proposed. Confirm with advisor.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "datapath.abft-fp",
+     "title": "ABFT on floating point",
+     "type": "research",
+     "status": "doing",
+     "owner": "",
+     "note": "An exact check needs a fixed-point accumulator of 42 to 58 bits. Left: rerun on the weights the chip loads, and simulate the checksum on the real loop order.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "datapath.format",
+     "title": "Number format and lanes",
+     "type": "decision",
+     "status": "todo",
+     "owner": "",
+     "note": "Proposed: FP16 storage, about 60-bit exact accumulator, lanes across output channels so the checksum also covers weights. Input activations still need their own cover.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "datapath.model",
+     "title": "Software model",
+     "type": "design",
+     "status": "todo",
+     "owner": "",
+     "note": "Bit-accurate reference that the hardware is checked against.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "datapath.hardware",
+     "title": "Datapath hardware",
+     "type": "hardware",
+     "status": "todo",
+     "owner": "",
+     "note": "Custom Verilog: arithmetic lanes, a checksum lane and the compare.",
+     "needs": [],
+     "files": [
+      "rtl/mac/mac_array.v",
+      "rtl/mac/golden.v"
+     ]
+    },
+    {
+     "id": "datapath.verify",
+     "title": "Simulate against model",
+     "type": "verify",
+     "status": "todo",
+     "owner": "",
+     "note": "",
+     "needs": [],
+     "files": []
+    }
+   ]
+  },
+  {
+   "id": "weights",
+   "title": "Weight memory protection",
+   "goal": "Catch or correct a flipped bit in a stored weight",
+   "steps": [
+    {
+     "id": "weights.survey",
+     "title": "Survey weight protection",
+     "type": "research",
+     "status": "done",
+     "owner": "",
+     "note": "ECC, range checks, check bits hidden in the mantissa, per-channel checksums.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "weights.range",
+     "title": "Exponent range check",
+     "type": "research",
+     "status": "done",
+     "owner": "",
+     "note": "The top exponent bit is never set in a trained weight; a per-channel bound catches most of the rest.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "weights.readpath",
+     "title": "Checked read path",
+     "type": "hardware",
+     "status": "done",
+     "owner": "",
+     "note": "Range check and ECC on every weight read. Implemented and verified.",
+     "needs": [],
+     "files": [
+      "rtl/check/sentry_check.v",
+      "rtl/check/secded.v",
+      "rtl/check/bound_table.v",
+      "rtl/readpath/weight_read_check.v"
+     ]
+    },
+    {
+     "id": "weights.zerospace",
+     "title": "Mantissa check-bit cost",
+     "type": "research",
+     "status": "done",
+     "owner": "",
+     "note": "Hiding check bits in the low mantissa bits. 2 bits: 4 of 638 detections change. 5 bits: roughly 4 to 7 percent.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "weights.multibit",
+     "title": "Multi-bit comparison",
+     "type": "research",
+     "status": "todo",
+     "owner": "",
+     "note": "Compare the modes when several bits flip at once.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "weights.modes",
+     "title": "Choose modes and ECC width",
+     "type": "decision",
+     "status": "todo",
+     "owner": "",
+     "note": "ECC per 16-bit weight costs 37.5 percent; per 128-bit row costs 7 percent and corrects less.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "weights.selectable",
+     "title": "Selectable read path",
+     "type": "hardware",
+     "status": "todo",
+     "owner": "",
+     "note": "One read path that switches between the chosen modes.",
+     "needs": [],
+     "files": []
+    }
+   ]
+  },
+  {
+   "id": "cell",
+   "title": "Robust memory cell",
+   "goal": "Spend a stronger SRAM cell only on the bits that matter",
+   "steps": [
+    {
+     "id": "cell.rank",
+     "title": "Rank bit columns",
+     "type": "research",
+     "status": "todo",
+     "owner": "",
+     "note": "The top exponent bit can be gated for free. Candidates are the next exponent bits and the sign.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "cell.priorart",
+     "title": "Prior art",
+     "type": "research",
+     "status": "todo",
+     "owner": "",
+     "note": "Mixed-cell SRAM arrays built for radiation.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "cell.columns",
+     "title": "Choose columns",
+     "type": "decision",
+     "status": "todo",
+     "owner": "",
+     "note": "Which bit columns get the robust cell.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "cell.array",
+     "title": "Cell array design",
+     "type": "design",
+     "status": "todo",
+     "owner": "",
+     "note": "A custom column in the macro, or a separate small array.",
+     "needs": [
+      "weights.modes"
+     ],
+     "files": []
+    }
+   ]
+  },
+  {
+   "id": "inject",
+   "title": "Fault injection",
+   "goal": "Produce faults on demand, so coverage can be measured without a beam",
+   "steps": [
+    {
+     "id": "inject.model",
+     "title": "Fault model",
+     "type": "research",
+     "status": "done",
+     "owner": "",
+     "note": "From the software campaigns. 18,432 injections: risk concentrates in the top exponent bit, and most corruption is silent.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "inject.weights",
+     "title": "Weight-read injector",
+     "type": "hardware",
+     "status": "done",
+     "owner": "",
+     "note": "",
+     "needs": [],
+     "files": [
+      "rtl/readpath/fault_inject.v"
+     ]
+    },
+    {
+     "id": "inject.counters",
+     "title": "Event counters",
+     "type": "hardware",
+     "status": "todo",
+     "owner": "",
+     "note": "Counts caught, missed and false events. Nothing blocks this.",
+     "needs": [],
+     "files": [
+      "rtl/control/counters.v"
+     ]
+    },
+    {
+     "id": "inject.plan",
+     "title": "Datapath injection plan",
+     "type": "design",
+     "status": "todo",
+     "owner": "",
+     "note": "Where to inject: product, accumulator and input activation.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "inject.datapath",
+     "title": "Datapath injectors",
+     "type": "hardware",
+     "status": "todo",
+     "owner": "",
+     "note": "",
+     "needs": [
+      "datapath.hardware"
+     ],
+     "files": []
+    }
+   ]
+  },
+  {
+   "id": "host",
+   "title": "Rad-hard host",
+   "goal": "Something trusted that loads weights and drives recovery",
+   "steps": [
+    {
+     "id": "host.survey",
+     "title": "Survey host options",
+     "type": "research",
+     "status": "todo",
+     "owner": "",
+     "note": "Hardened cores, on the die or on the board, and what the group can reuse.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "host.choice",
+     "title": "SPI or rad-hard CPU",
+     "type": "decision",
+     "status": "todo",
+     "owner": "",
+     "note": "",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "host.protocol",
+     "title": "Host protocol",
+     "type": "design",
+     "status": "todo",
+     "owner": "",
+     "note": "Load, readback and recovery commands. The SPI register map exists; readback and recovery are missing.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "host.hardware",
+     "title": "Host hardware or IP",
+     "type": "hardware",
+     "status": "todo",
+     "owner": "",
+     "note": "",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "host.recovery",
+     "title": "Recovery flow",
+     "type": "hardware",
+     "status": "todo",
+     "owner": "",
+     "note": "Reload a weight or recompute a tile after a detected fault.",
+     "needs": [
+      "datapath.hardware"
+     ],
+     "files": []
+    }
+   ]
+  },
+  {
+   "id": "engine",
+   "title": "Conv engine",
+   "goal": "The loop that walks a layer and feeds the arithmetic",
+   "steps": [
+    {
+     "id": "engine.sequencer",
+     "title": "Sequencer and top",
+     "type": "hardware",
+     "status": "done",
+     "owner": "",
+     "note": "",
+     "needs": [],
+     "files": [
+      "rtl/control/ctrl.v",
+      "rtl/control/spi_cfg.v",
+      "rtl/top.v"
+     ]
+    },
+    {
+     "id": "engine.loops",
+     "title": "Loop order and kernels",
+     "type": "decision",
+     "status": "todo",
+     "owner": "",
+     "note": "",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "engine.addressing",
+     "title": "Addressing",
+     "type": "hardware",
+     "status": "todo",
+     "owner": "",
+     "note": "Address generation and the activation window.",
+     "needs": [
+      "datapath.format"
+     ],
+     "files": [
+      "rtl/control/addrgen.v",
+      "rtl/mac/actwin.v"
+     ]
+    },
+    {
+     "id": "engine.tmr",
+     "title": "Harden control",
+     "type": "hardware",
+     "status": "todo",
+     "owner": "",
+     "note": "Triplicate the sequencer and address state.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "engine.chip",
+     "title": "Whole-chip simulation",
+     "type": "verify",
+     "status": "todo",
+     "owner": "",
+     "note": "A smoke test of SPI and the sequencer runs today.",
+     "needs": [
+      "datapath.verify"
+     ],
+     "files": []
+    }
+   ]
+  },
+  {
+   "id": "tapeout",
+   "title": "Tapeout",
+   "goal": "From gates to a layout that passes checks",
+   "steps": [
+    {
+     "id": "tapeout.synth",
+     "title": "Synthesis flow",
+     "type": "design",
+     "status": "todo",
+     "owner": "",
+     "note": "With timing constraints.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "tapeout.sram",
+     "title": "Weight SRAM macro",
+     "type": "design",
+     "status": "todo",
+     "owner": "",
+     "note": "",
+     "needs": [
+      "weights.modes",
+      "cell.columns"
+     ],
+     "files": []
+    },
+    {
+     "id": "tapeout.layout",
+     "title": "Floorplan and layout",
+     "type": "design",
+     "status": "todo",
+     "owner": "",
+     "note": "Pads, the separate checker power domain, place and route.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "tapeout.signoff",
+     "title": "Signoff",
+     "type": "verify",
+     "status": "todo",
+     "owner": "",
+     "note": "Timing, DRC, LVS.",
+     "needs": [
+      "engine.chip"
+     ],
+     "files": []
+    }
+   ]
+  },
+  {
+   "id": "beam",
+   "title": "Bring-up and beam test",
+   "goal": "Measure real upsets and compare them with injected ones",
+   "steps": [
+    {
+     "id": "beam.script",
+     "title": "Bring-up script",
+     "type": "test",
+     "status": "todo",
+     "owner": "",
+     "note": "Runs from a PC over SPI.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "beam.board",
+     "title": "Test board",
+     "type": "design",
+     "status": "todo",
+     "owner": "",
+     "note": "With a current monitor and remote power cycle.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "beam.plan",
+     "title": "Beam plan",
+     "type": "decision",
+     "status": "todo",
+     "owner": "",
+     "note": "Facility, particle and date.",
+     "needs": [],
+     "files": []
+    },
+    {
+     "id": "beam.fpga",
+     "title": "FPGA host",
+     "type": "hardware",
+     "status": "todo",
+     "owner": "",
+     "note": "Drives the chip during beam runs.",
+     "needs": [
+      "host.choice"
+     ],
+     "files": []
+    },
+    {
+     "id": "beam.campaign",
+     "title": "Beam campaign",
+     "type": "test",
+     "status": "todo",
+     "owner": "",
+     "note": "Compare injected error rates with real ones.",
+     "needs": [
+      "tapeout.signoff"
+     ],
+     "files": []
+    }
+   ]
+  }
+ ]
+}

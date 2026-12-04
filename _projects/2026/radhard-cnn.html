@@ -1,0 +1,685 @@
+---
+title: "Rad-Hard CNN Test Chip"
+permalink: /projects/radhard-cnn/
+excerpt: "Work and research tracker for a conv engine test chip with selectable fault protection"
+collection: projects
+layout: single-nocompress
+tags:
+  - vlsi
+  - digital
+date: 2026-12-03
+authors: Ming Gong
+share: false
+comment: false
+cards:
+  repo: mg-04/yolov8-project
+  branch: main
+  path: hw/blocks.toml
+sync:
+  repo: mg-04/mg-04.github.io
+  branch: pm-state
+  path: radhard-cnn.json
+---
+
+<style>
+.pm { --pm-later: #9aa0a8; --pm-next: #52adc8; --pm-doing: #2f7f93; --pm-review: #b7791f; --pm-done: #2e7d4f; --pm-waiting: #b0483f;
+      --pm-soft: rgba(127,127,127,0.10); font-size: 0.9em; }
+html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doing: #6cc3d8; --pm-review: #e0b25c; --pm-done: #6fcf97; --pm-waiting: #ef8a80;
+      --pm-soft: rgba(255,255,255,0.07); }
+.pm-chip { padding: 0.2rem 0.75rem; font: inherit; font-size: 0.85em; color: var(--global-text-color); background: transparent;
+           border: 1px solid var(--global-border-color); border-radius: 999px; cursor: pointer; }
+.pm-chip:hover { border-color: var(--global-link-color); }
+.pm-chip.is-on { background: var(--global-link-color); border-color: var(--global-link-color); color: #fff; }
+.pm-bar { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; margin: 0.35rem 0; }
+.pm-bar > .pm-lab { font-size: 0.8em; opacity: 0.7; min-width: 3.5rem; }
+.pm-box { background: var(--pm-soft); border-radius: 8px; padding: 0.6rem 0.8rem; margin: 0.7rem 0; }
+.pm-box pre { margin: 0.5rem 0; font-size: 0.85em; white-space: pre-wrap; }
+.pm-grow { flex: 1 1 14rem; }
+
+.pm-track { margin: 1.5rem 0 0; }
+.pm-track__head { display: flex; align-items: baseline; gap: 0.6rem; }
+.pm-track__head h3 { margin: 0; font-size: 1.1em; }
+.pm-count { font-size: 0.8em; opacity: 0.7; }
+.pm-goal { margin: 0.1rem 0 0.5rem; font-size: 0.85em; opacity: 0.75; }
+.pm .pm-path { list-style: none; margin: 0; padding: 0 0 0 0.8rem; display: flex; flex-wrap: wrap; gap: 0.6rem 0.8rem; }
+.pm .pm-path li { margin: 0; }
+.pm-step { --c: var(--pm-later); position: relative; box-sizing: border-box; flex: 1 1 4.5rem; min-width: 4.5rem; max-width: 9rem;
+           padding: 0.3rem 0.35rem 0.35rem; border: 1px solid var(--global-border-color); border-top: 3px solid var(--c);
+           border-radius: 6px; cursor: pointer; background: var(--global-bg-color); }
+.pm-step + .pm-step::before { content: "\2192"; position: absolute; left: -0.78rem; top: 50%; font-size: 0.85em; transform: translateY(-50%); opacity: 0.5; }
+.pm-step:hover, .pm-step:focus { border-color: var(--c); outline: none; }
+.pm-step.is-sel { box-shadow: 0 0 0 2px var(--c); }
+.pm-step.is-dim { opacity: 0.3; }
+.pm-step[data-s="next"] { --c: var(--pm-next); } .pm-step[data-s="doing"] { --c: var(--pm-doing); }
+.pm-step[data-s="review"] { --c: var(--pm-review); } .pm-step[data-s="waiting"] { --c: var(--pm-waiting); }
+.pm-step[data-s="done"] { --c: var(--pm-done); background: var(--pm-soft); }
+.pm-step small { display: block; font-size: 0.68em; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.7; }
+.pm-step b { display: block; font-size: 0.85em; font-weight: 600; line-height: 1.25; margin: 0.1rem 0 0.25rem; }
+.pm-step .pm-foot { font-size: 0.72em; color: var(--c); }
+.pm-step .pm-foot i { font-style: normal; color: var(--global-text-color); opacity: 0.75; }
+
+.pm-st { font: inherit; font-size: 0.75em; font-weight: 700; min-width: 4.6rem; text-align: center; padding: 0.1rem 0.4rem; border-radius: 4px;
+         border: 1px solid currentColor; background: transparent; cursor: pointer; color: var(--pm-later); }
+.pm-st[data-s="next"] { color: var(--pm-next); } .pm-st[data-s="doing"] { color: var(--pm-doing); }
+.pm-st[data-s="review"] { color: var(--pm-review); } .pm-st[data-s="done"] { color: var(--pm-done); }
+.pm-st[data-s="waiting"] { color: var(--pm-waiting); }
+.pm-owner { font: inherit; font-size: 0.8em; color: var(--global-text-color); background: transparent; border: 1px dashed var(--global-border-color);
+            border-radius: 4px; padding: 0 0.4rem; cursor: pointer; }
+.pm-detail p { margin: 0.35rem 0 0; }
+.pm-detail .pm-meta { font-size: 0.85em; opacity: 0.8; }
+.pm-detail a { cursor: pointer; }
+
+.pm-entry { border-left: 3px solid var(--global-border-color); padding: 0.1rem 0 0.1rem 0.8rem; margin: 0.8rem 0; }
+.pm-entry[data-k="result"] { border-left-color: var(--pm-done); } .pm-entry[data-k="decision"] { border-left-color: var(--pm-doing); }
+.pm-entry[data-k="question"] { border-left-color: var(--pm-review); } .pm-entry[data-k="meeting"] { border-left-color: var(--pm-later); }
+.pm-entry[data-k="finding"] { border-left-color: var(--pm-next); }
+.pm-entry header { font-size: 0.8em; opacity: 0.75; }
+.pm-entry header a { cursor: pointer; }
+.pm-entry h4 { margin: 0.1rem 0 0.25rem; font-size: 1em; }
+.pm-entry p { margin: 0; }
+.pm-entry[data-k="reference"] { border-left-color: var(--pm-later); }
+.pm .pm-links { margin: 0.35rem 0 0; padding-left: 1.1rem; font-size: 0.9em; }
+.pm .pm-links li { margin: 0.15rem 0; }
+.pm-form { display: grid; gap: 0.4rem; margin: 0.8rem 0; }
+.pm-form input, .pm-form select, .pm-form textarea { font: inherit; font-size: 0.9em; padding: 0.3rem 0.5rem; border: 1px solid var(--global-border-color);
+            border-radius: 6px; background: var(--global-bg-color); color: var(--global-text-color); }
+.pm-legend, .pm-src { font-size: 0.8em; opacity: 0.7; }
+.pm [hidden] { display: none !important; }
+</style>
+
+<div class="pm" id="pm">
+<p>Each row is one line of work, read left to right: the research, the decision it feeds, then the hardware. Click a step for its notes, status and owner.</p>
+
+<div class="pm-box" id="pm-sync" hidden></div>
+<div class="pm-bar"><span class="pm-lab">Show</span><div class="pm-bar" id="pm-f-focus"></div></div>
+<div class="pm-bar"><span class="pm-lab">Owner</span><div class="pm-bar" id="pm-f-owner"></div></div>
+<div class="pm-box" id="pm-edits" hidden></div>
+
+<div id="pm-tracks"></div>
+<p class="pm-legend">Colour is status: green done, teal in progress, amber in review, blue up next, red waiting on another row, grey later.</p>
+
+<h2 id="pm-log-h">Research log</h2>
+<div class="pm-bar"><span class="pm-lab">Kind</span><div class="pm-bar" id="pm-f-kind"></div>
+  <button class="pm-chip" id="pm-add" type="button">+ Add note</button></div>
+<form class="pm-form" id="pm-form" hidden>
+  <input name="date" type="date" required aria-label="Date">
+  <select name="kind" aria-label="Kind"><option>result</option><option>finding</option><option>question</option><option>decision</option><option>meeting</option><option>reference</option></select>
+  <select name="step" aria-label="Attach to a step"></select>
+  <input name="title" placeholder="Title" required aria-label="Title">
+  <textarea name="body" rows="3" placeholder="What was learned, decided or asked" required aria-label="Body"></textarea>
+  <div class="pm-bar"><button class="pm-chip is-on" type="submit">Save in this browser</button>
+    <button class="pm-chip" type="button" id="pm-cancel">Cancel</button></div>
+</form>
+<div class="pm-box" id="pm-drafts" hidden></div>
+<div id="pm-entries"></div>
+</div>
+
+<script>
+(function () {
+  /* cards: the chip repo's blocks.toml, read from GitHub on load. DATA is the copy from the last `make site`, used until that answers.
+     LOCAL is set only by a local build that finds a chip checkout (_dev/tracker-local). */
+  var DATA = {{ site.data.radhard_cnn.tasks | jsonify }};
+  var CARDS = {{ page.cards | jsonify }};
+  var LOCAL = {{ site.data.radhard_cnn.local | jsonify }};
+  var THREAD = {{ site.data.radhard_cnn.thread | jsonify }} || [];
+  var SYNC = {{ page.sync | jsonify }};
+  var CARDS_KEY = 'radhard-cnn-pm-cards';
+  var TYPE_NAME = { research: 'Research', decision: 'Decision', design: 'Design', hardware: 'Hardware', verify: 'Verify', test: 'Test' };
+  var STATE_NAME = { done: 'done', doing: 'in progress', review: 'in review', next: 'up next', waiting: 'waiting', later: 'later' };
+  var CYCLE = ['todo', 'doing', 'review', 'done'];
+  var KEY = 'radhard-cnn-pm-v2';
+  var AUTH_KEY = 'radhard-cnn-pm-auth';
+  var API = 'https://api.github.com/repos/';
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) { e.className = cls; }
+    if (text != null) { e.textContent = text; }
+    return e;
+  }
+
+  /* the subset of TOML that hw/pm.py reads: [track] and [track.step] tables, strings, lists of strings */
+  function parseCards(text) {
+    var tracks = [], cur = null;
+    text.split(/\r?\n/).forEach(function (raw, n) {
+      var line = raw.trim(), m;
+      if (!line || line.charAt(0) === '#') { return; }
+      if ((m = /^\[([\w-]+)(?:\.([\w-]+))?\]$/.exec(line))) {
+        var track = tracks.filter(function (t) { return t.id === m[1]; })[0];
+        var id = m[2] ? m[1] + '.' + m[2] : m[1];
+        if (m[2] ? !track || track.steps.some(function (s) { return s.id === id; }) : track) {
+          throw new Error('line ' + (n + 1) + ': ' + id + ' is misplaced or repeated');
+        }
+        if (m[2]) {
+          cur = { id: id, title: m[2], type: '', status: 'todo', owner: '', note: '', needs: [], files: [] };
+          track.steps.push(cur);
+        } else {
+          cur = { id: id, title: id, goal: '', steps: [] };
+          tracks.push(cur);
+        }
+        return;
+      }
+      m = /^(\w+)\s*=\s*(.+)$/.exec(line);
+      if (!m || !cur) { throw new Error('line ' + (n + 1) + ' is not readable'); }
+      var vals = [], re = /"((?:[^"\\]|\\.)*)"/g, v;
+      while ((v = re.exec(m[2]))) { vals.push(v[1]); }
+      cur[m[1]] = m[2].charAt(0) === '[' ? vals : (vals[0] || '');
+    });
+    return { tracks: tracks };
+  }
+
+  /* flat index; each step knows its track and the step before it */
+  var TRACKS = [], byId = {}, STEPS = [];
+  function adopt(data) {
+    TRACKS = (data && data.tracks) || [];
+    byId = {};
+    STEPS = [];
+    TRACKS.forEach(function (tr) {
+      (tr.steps || []).forEach(function (s, i) {
+        s.track = tr;
+        s.prev = i ? tr.steps[i - 1] : null;
+        byId[s.id] = s;
+        STEPS.push(s);
+      });
+    });
+  }
+  var cardsText = null, cardsFrom = 'build', cardsMsg = '';
+  function useCards(text, from) {
+    try { adopt(parseCards(text)); } catch (e) { cardsMsg = 'blocks.toml ' + e.message; return false; }
+    cardsText = text;
+    cardsFrom = from;
+    cardsMsg = '';
+    return true;
+  }
+  adopt(DATA);
+  if (LOCAL) {
+    useCards(LOCAL.toml, 'local');
+  } else if (CARDS) {
+    /* what the last visit fetched, so a stale build copy does not flash first */
+    try { var kept = localStorage.getItem(CARDS_KEY); if (kept) { useCards(kept, 'kept'); } } catch (e) { /* no storage */ }
+  }
+
+  var local = {};
+  try { local = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { local = {}; }
+  local.edits = local.edits || {};
+  local.drafts = local.drafts || [];
+  function saveLocal() {
+    try { localStorage.setItem(KEY, JSON.stringify(local)); } catch (e) { /* page still works without storage */ }
+  }
+  /* an edit that the cards have caught up with is no longer an edit */
+  function pruneEdits() {
+    Object.keys(local.edits).forEach(function (id) {
+      var e = local.edits[id], s = byId[id];
+      if (!s) { return; }
+      if (e.status === s.status) { delete e.status; }
+      if (e.owner === (s.owner || '')) { delete e.owner; }
+      if (!Object.keys(e).length) { delete local.edits[id]; }
+    });
+    saveLocal();
+  }
+  pruneEdits();
+
+  /* shared state from GitHub overlays the published data; unsent edits overlay both */
+  var remote = { items: {} }, remoteSha = null, remoteTag = null, pending = {}, syncMsg = '', syncAt = null;
+  var auth = {};
+  try { auth = JSON.parse(localStorage.getItem(AUTH_KEY)) || {}; } catch (e) { auth = {}; }
+  function live() { return !!(SYNC && auth.token); }
+
+  function shared(s, f) {
+    var r = remote.items[s.id];
+    return r && r[f] != null ? r[f] : (s[f] || '');
+  }
+  function val(s, f) {
+    var p = pending[s.id];
+    if (p && p[f] != null) { return p[f]; }
+    var e = live() ? null : local.edits[s.id];
+    return e && e[f] != null ? e[f] : shared(s, f);
+  }
+  function crossUnmet(s) {
+    return (s.needs || []).filter(function (n) { return byId[n] && val(byId[n], 'status') !== 'done'; });
+  }
+  function state(s) {
+    var st = val(s, 'status');
+    if (st !== 'todo') { return st; }
+    if (s.prev && val(s.prev, 'status') !== 'done') { return 'later'; }
+    return crossUnmet(s).length ? 'waiting' : 'next';
+  }
+  function label(s) {
+    var st = state(s);
+    return s.type === 'decision' && st === 'done' ? 'decided' : STATE_NAME[st];
+  }
+  function where(id) {
+    var s = byId[id];
+    return s ? s.track.title + ' › ' + s.title : '';
+  }
+  function notesFor(id) {
+    return allNotes().filter(function (e) { return e.step === id; });
+  }
+  function allNotes() {
+    var all = THREAD.map(function (e) { return e; }).concat(local.drafts.map(function (d, i) {
+      return { date: d.date, kind: d.kind, step: d.step, title: d.title, body: d.body, draft: i };
+    }));
+    all.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+    return all;
+  }
+
+  var filt = { owner: 'all', focus: 'all', kind: 'all' };
+  var selected = null;
+
+  function chips(host, key, options, onchange) {
+    host.textContent = '';
+    options.forEach(function (o) {
+      var b = el('button', 'pm-chip' + (filt[key] === o[0] ? ' is-on' : ''), o[1]);
+      b.type = 'button';
+      b.addEventListener('click', function () { filt[key] = o[0]; onchange(); });
+      host.appendChild(b);
+    });
+  }
+
+  /* ---- shared state on GitHub ---- */
+  function gh(method, url, body, extra) {
+    var h = { 'Accept': 'application/vnd.github+json' };
+    if (auth.token) { h['Authorization'] = 'Bearer ' + auth.token; }
+    Object.keys(extra || {}).forEach(function (k) { h[k] = extra[k]; });
+    return fetch(API + SYNC.repo + url, { method: method, headers: h, cache: 'no-store', body: body ? JSON.stringify(body) : undefined });
+  }
+  function b64(str) { return btoa(unescape(encodeURIComponent(str))); }
+  function unb64(str) { return decodeURIComponent(escape(atob(str.replace(/\s/g, '')))); }
+
+  async function pull() {
+    if (!SYNC) { return false; }
+    try {
+      var res = await gh('GET', '/contents/' + SYNC.path + '?ref=' + encodeURIComponent(SYNC.branch), null,
+        remoteTag ? { 'If-None-Match': remoteTag } : null);
+      if (res.status === 304) { syncAt = new Date(); return false; }
+      if (res.status === 404) { remote = { items: {} }; remoteSha = null; remoteTag = null; syncAt = new Date(); syncMsg = ''; return true; }
+      if (!res.ok) { syncMsg = res.status === 403 ? 'GitHub rate limit reached; connect to keep updating' : 'GitHub returned ' + res.status; return false; }
+      var j = await res.json();
+      var data = JSON.parse(unb64(j.content));
+      remote = { items: data.items || {} };
+      remoteSha = j.sha;
+      remoteTag = res.headers.get('ETag');
+      syncAt = new Date();
+      syncMsg = '';
+      return true;
+    } catch (e) { syncMsg = 'Cannot reach GitHub'; return false; }
+  }
+
+  async function pullCards() {
+    if (LOCAL || !CARDS) { return false; }
+    var from = CARDS.repo + ', branch ' + CARDS.branch;
+    try {
+      var res = await fetch('https://raw.githubusercontent.com/' + CARDS.repo + '/' + CARDS.branch + '/' + CARDS.path, { cache: 'no-cache' });
+      if (!res.ok) { cardsMsg = res.status === 404 ? CARDS.path + ' is not in ' + from + ' yet' : 'GitHub returned ' + res.status + ' for ' + CARDS.path; return false; }
+      var text = await res.text();
+      if (text === cardsText) { cardsFrom = 'repo'; cardsMsg = ''; return false; }
+      if (!useCards(text, 'repo')) { return false; }
+      try { localStorage.setItem(CARDS_KEY, text); } catch (e) { /* no storage */ }
+      pruneEdits();
+      fillPick();
+      return true;
+    } catch (e) { cardsMsg = 'cannot reach GitHub for ' + CARDS.path; return false; }
+  }
+
+  async function makeBranch() {
+    var repo = await (await gh('GET', '')).json();
+    var ref = await (await gh('GET', '/git/ref/heads/' + repo.default_branch)).json();
+    var res = await gh('POST', '/git/refs', { ref: 'refs/heads/' + SYNC.branch, sha: ref.object.sha });
+    return res.ok || res.status === 422;
+  }
+
+  async function push(s, field, value) {
+    pending[s.id] = pending[s.id] || {};
+    pending[s.id][field] = value;
+    syncMsg = 'Saving…';
+    render();
+    var triedBranch = false, saved = false, failed = '';
+    for (var attempt = 0; attempt < 5 && !saved && !failed; attempt++) {
+      await pull();
+      var next = { items: JSON.parse(JSON.stringify(remote.items)) };
+      var it = next.items[s.id] || {};
+      it[field] = value;
+      it.by = auth.name || '';
+      it.at = new Date().toISOString();
+      next.items[s.id] = it;
+      var body = { message: 'pm: ' + s.id + ' ' + field + ' = ' + (value || 'none'), branch: SYNC.branch,
+                   content: b64(JSON.stringify(next, null, 1) + '\n') };
+      if (remoteSha) { body.sha = remoteSha; }
+      var res;
+      try { res = await gh('PUT', '/contents/' + SYNC.path, body); } catch (e) { failed = 'Cannot reach GitHub'; break; }
+      if (res.ok) {
+        var j = await res.json();
+        remote = next; remoteSha = j.content.sha; remoteTag = null; syncAt = new Date();
+        saved = true;
+      } else if (res.status === 409 || res.status === 422) {
+        remoteTag = null;
+      } else if (res.status === 404 && !triedBranch) {
+        triedBranch = true;
+        if (!(await makeBranch())) { failed = 'This token cannot write to ' + SYNC.repo; }
+      } else {
+        failed = res.status === 401 ? 'Token rejected; reconnect'
+          : (res.status === 403 || res.status === 404 ? 'This token cannot write to ' + SYNC.repo : 'GitHub returned ' + res.status);
+      }
+    }
+    syncMsg = saved ? '' : (failed || 'Kept colliding with other edits') + '; change not saved';
+    delete pending[s.id][field];
+    if (!Object.keys(pending[s.id]).length) { delete pending[s.id]; }
+    render();
+  }
+
+  function connect() {
+    var token = window.prompt('GitHub token with write access to ' + SYNC.repo + '. It is stored in this browser only.', '');
+    if (!token) { return; }
+    var name = window.prompt('Your name, as it should appear on changes', auth.name || '') || '';
+    auth = { token: token.trim(), name: name.trim() };
+    try { localStorage.setItem(AUTH_KEY, JSON.stringify(auth)); } catch (e) { /* stays for this visit */ }
+    remoteTag = null;
+    startPolling();
+    pull().then(render);
+  }
+  function disconnect() {
+    auth = {};
+    try { localStorage.removeItem(AUTH_KEY); } catch (e) { /* nothing stored */ }
+    startPolling();
+    render();
+  }
+
+  var timer = null;
+  function startPolling() {
+    if (!SYNC) { return; }
+    if (timer) { clearInterval(timer); }
+    /* unauthenticated GitHub reads are limited to 60 an hour per address */
+    timer = setInterval(function () {
+      if (document.hidden) { return; }
+      pull().then(function (changed) { if (changed) { render(); } else { renderSync(); } });
+    }, auth.token ? 15000 : 120000);
+  }
+
+  function setEdit(s, field, value) {
+    if (live()) { push(s, field, value); return; }
+    var e = local.edits[s.id] || {};
+    if (value === shared(s, field)) { delete e[field]; } else { e[field] = value; }
+    if (Object.keys(e).length) { local.edits[s.id] = e; } else { delete local.edits[s.id]; }
+    saveLocal();
+    render();
+  }
+
+  /* ---- rendering ---- */
+  function renderSync() {
+    var host = $('pm-sync');
+    host.hidden = !SYNC;
+    if (!SYNC) { return; }
+    host.textContent = '';
+    var bar = el('div', 'pm-bar');
+    var when = syncAt ? ' Checked ' + syncAt.toTimeString().slice(0, 5) + '.' : '';
+    var text = syncMsg || (auth.token ? 'Live: your changes are shared with everyone' + (auth.name ? ' as ' + auth.name : '') + '.' + when
+                                      : 'Viewing shared state.' + when + ' Connect to make changes that everyone sees.');
+    bar.appendChild(el('span', 'pm-grow', text));
+    var b = el('button', 'pm-chip', auth.token ? 'Disconnect' : 'Connect');
+    b.type = 'button';
+    b.addEventListener('click', auth.token ? disconnect : connect);
+    bar.appendChild(b);
+    host.appendChild(bar);
+    if (CARDS || LOCAL) {
+      var src = cardsFrom === 'local' ? 'your checkout, ' + LOCAL.path
+        : cardsFrom === 'repo' ? CARDS.repo + ', branch ' + CARDS.branch
+        : cardsFrom === 'kept' ? "this browser's last fetch" : 'the last site build';
+      host.appendChild(el('div', 'pm-src', 'Cards from ' + src + '.' + (cardsMsg ? ' Note: ' + cardsMsg + '.' : '')));
+    }
+  }
+
+  function renderEdits() {
+    var host = $('pm-edits'), lines = [];
+    if (!live()) {
+      Object.keys(local.edits).forEach(function (id) {
+        var e = local.edits[id];
+        if (!byId[id]) { return; }
+        if (e.status != null) { lines.push('./pm.py set ' + id + ' status ' + e.status); }
+        if (e.owner != null) { lines.push('./pm.py set ' + id + ' owner ' + (e.owner || '""')); }
+      });
+    }
+    host.hidden = !lines.length;
+    if (!lines.length) { return; }
+    host.textContent = '';
+    host.appendChild(el('div', null, lines.length + ' change' + (lines.length > 1 ? 's' : '') +
+      ' saved in this browser only. Connect above to share changes live, or run these in hw/ of the chip repo:'));
+    host.appendChild(el('pre', null, lines.join('\n')));
+    var bar = el('div', 'pm-bar');
+    var copy = el('button', 'pm-chip', 'Copy commands');
+    copy.type = 'button';
+    copy.addEventListener('click', function () {
+      if (navigator.clipboard) { navigator.clipboard.writeText(lines.join('\n')); copy.textContent = 'Copied'; }
+    });
+    var reset = el('button', 'pm-chip', 'Discard');
+    reset.type = 'button';
+    reset.addEventListener('click', function () { local.edits = {}; saveLocal(); render(); });
+    bar.appendChild(copy);
+    bar.appendChild(reset);
+    host.appendChild(bar);
+  }
+
+  function dimmed(s) {
+    if (filt.owner !== 'all' && val(s, 'owner') !== filt.owner) { return true; }
+    if (filt.focus === 'now') {
+      var st = state(s);
+      return !(st === 'next' || st === 'doing' || st === 'review');
+    }
+    return false;
+  }
+
+  function select(id) {
+    selected = selected === id ? null : id;
+    render();
+  }
+  function jump(id) {
+    selected = id;
+    render();
+    var node = document.querySelector('[data-step="' + id + '"]');
+    if (node && node.scrollIntoView) { node.scrollIntoView({ block: 'center' }); }
+  }
+
+  function entryEl(e, showWhere) {
+    var art = el('article', 'pm-entry');
+    art.setAttribute('data-k', e.kind);
+    var head = el('header', null, String(e.date).slice(0, 10) + ' · ' + e.kind + (e.draft != null ? ' · not published' : ''));
+    if (showWhere && e.step && byId[e.step]) {
+      head.appendChild(document.createTextNode(' · '));
+      var a = el('a', null, where(e.step));
+      a.addEventListener('click', function () { jump(e.step); });
+      head.appendChild(a);
+    }
+    art.appendChild(head);
+    art.appendChild(el('h4', null, e.title));
+    art.appendChild(el('p', null, e.body));
+    if (e.links && e.links.length) {
+      var list = el('ul', 'pm-links');
+      e.links.forEach(function (l) {
+        var item = el('li');
+        var link = el('a', null, l.label || l.url);
+        link.href = l.url;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+      art.appendChild(list);
+    }
+    if (e.draft != null) {
+      var rm = el('button', 'pm-chip', 'Remove');
+      rm.type = 'button';
+      rm.addEventListener('click', function () { local.drafts.splice(e.draft, 1); saveLocal(); render(); });
+      var wrap = el('div', 'pm-bar');
+      wrap.appendChild(rm);
+      art.appendChild(wrap);
+    }
+    return art;
+  }
+
+  function detail(s) {
+    var box = el('div', 'pm-box pm-detail');
+    var head = el('div', 'pm-bar');
+    var pill = el('button', 'pm-st', label(s));
+    pill.type = 'button';
+    pill.setAttribute('data-s', state(s));
+    pill.title = 'Click to change status';
+    pill.addEventListener('click', function () {
+      setEdit(s, 'status', CYCLE[(CYCLE.indexOf(val(s, 'status')) + 1) % CYCLE.length]);
+    });
+    head.appendChild(pill);
+    head.appendChild(el('strong', 'pm-grow', s.title));
+    var own = el('button', 'pm-owner', val(s, 'owner') || 'assign');
+    own.type = 'button';
+    own.addEventListener('click', function () {
+      var name = window.prompt('Who owns "' + s.title + '"? Leave empty to unassign.', val(s, 'owner'));
+      if (name != null) { setEdit(s, 'owner', name.trim()); }
+    });
+    head.appendChild(own);
+    box.appendChild(head);
+
+    if (s.note) { box.appendChild(el('p', null, s.note)); }
+    var needs = (s.needs || []).filter(function (n) { return byId[n]; });
+    if (needs.length) {
+      var p = el('p', 'pm-meta', 'Also needs: ');
+      needs.forEach(function (n, k) {
+        var a = el('a', null, where(n));
+        a.addEventListener('click', function () { jump(n); });
+        p.appendChild(a);
+        p.appendChild(document.createTextNode((val(byId[n], 'status') === 'done' ? ' (done)' : '') + (k < needs.length - 1 ? '; ' : '')));
+      });
+      box.appendChild(p);
+    }
+    if (s.files && s.files.length) { box.appendChild(el('p', 'pm-meta', 'Files: ' + s.files.join(', '))); }
+    var r = remote.items[s.id];
+    if (r && r.at) {
+      box.appendChild(el('p', 'pm-meta', 'Last changed ' + r.at.slice(0, 16).replace('T', ' ') + ' UTC' + (r.by ? ' by ' + r.by : '')));
+    }
+
+    notesFor(s.id).forEach(function (e) { box.appendChild(entryEl(e, false)); });
+    var add = el('button', 'pm-chip', '+ Add note here');
+    add.type = 'button';
+    add.addEventListener('click', function () { openForm(s.id); });
+    var foot = el('div', 'pm-bar');
+    foot.appendChild(add);
+    box.appendChild(foot);
+    return box;
+  }
+
+  function renderTracks() {
+    var host = $('pm-tracks');
+    host.textContent = '';
+    TRACKS.forEach(function (tr) {
+      var steps = tr.steps || [];
+      var done = steps.filter(function (s) { return val(s, 'status') === 'done'; }).length;
+      var sec = el('section', 'pm-track');
+      var head = el('div', 'pm-track__head');
+      head.appendChild(el('h3', null, tr.title));
+      head.appendChild(el('span', 'pm-count', done + ' of ' + steps.length + ' done'));
+      sec.appendChild(head);
+      if (tr.goal) { sec.appendChild(el('p', 'pm-goal', tr.goal)); }
+
+      var path = el('ol', 'pm-path');
+      steps.forEach(function (s) {
+        var li = el('li', 'pm-step' + (selected === s.id ? ' is-sel' : '') + (dimmed(s) ? ' is-dim' : ''));
+        li.setAttribute('data-s', state(s));
+        li.setAttribute('data-step', s.id);
+        li.tabIndex = 0;
+        li.appendChild(el('small', null, TYPE_NAME[s.type] || s.type));
+        li.appendChild(el('b', null, s.title));
+        var foot = el('span', 'pm-foot', label(s));
+        var extra = [];
+        if (val(s, 'owner')) { extra.push(val(s, 'owner')); }
+        var n = notesFor(s.id).length;
+        if (n) { extra.push(n + (n > 1 ? ' notes' : ' note')); }
+        if (extra.length) { foot.appendChild(el('i', null, ' · ' + extra.join(' · '))); }
+        li.appendChild(foot);
+        li.addEventListener('click', function () { select(s.id); });
+        li.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { select(s.id); } });
+        path.appendChild(li);
+      });
+      sec.appendChild(path);
+      if (selected && byId[selected] && byId[selected].track === tr) { sec.appendChild(detail(byId[selected])); }
+      host.appendChild(sec);
+    });
+  }
+
+  function renderLog() {
+    var all = allNotes(), kinds = {};
+    all.forEach(function (e) { kinds[e.kind] = 1; });
+    chips($('pm-f-kind'), 'kind', [['all', 'All']].concat(Object.keys(kinds).sort().map(function (k) { return [k, k]; })), render);
+    var host = $('pm-entries');
+    host.textContent = '';
+    all.forEach(function (e) {
+      if (filt.kind === 'all' || e.kind === filt.kind) { host.appendChild(entryEl(e, true)); }
+    });
+
+    var box = $('pm-drafts');
+    box.hidden = !local.drafts.length;
+    if (!local.drafts.length) { return; }
+    var yml = local.drafts.map(function (d) {
+      return '- date: ' + d.date + '\n  kind: ' + d.kind + (d.step ? '\n  step: ' + d.step : '') +
+        '\n  title: ' + JSON.stringify(d.title) + '\n  body: ' + JSON.stringify(d.body) + '\n';
+    }).join('\n');
+    box.textContent = '';
+    box.appendChild(el('div', null, local.drafts.length + (local.drafts.length > 1 ? ' notes' : ' note') +
+      ' saved in this browser only. To publish, append to _data/radhard_cnn/thread.yml:'));
+    box.appendChild(el('pre', null, yml));
+    var copy = el('button', 'pm-chip', 'Copy YAML');
+    copy.type = 'button';
+    copy.addEventListener('click', function () {
+      if (navigator.clipboard) { navigator.clipboard.writeText(yml); copy.textContent = 'Copied'; }
+    });
+    box.appendChild(copy);
+  }
+
+  function render() {
+    var owners = {};
+    STEPS.forEach(function (s) { var o = val(s, 'owner'); if (o) { owners[o] = 1; } });
+    if (filt.owner !== 'all' && filt.owner !== '' && !owners[filt.owner]) { filt.owner = 'all'; }
+    chips($('pm-f-focus'), 'focus', [['all', 'Everything'], ['now', 'In progress and up next']], render);
+    chips($('pm-f-owner'), 'owner', [['all', 'All'], ['', 'Unassigned']].concat(Object.keys(owners).sort().map(function (o) { return [o, o]; })), render);
+    renderSync();
+    renderEdits();
+    renderTracks();
+    renderLog();
+  }
+
+  /* ---- note form ---- */
+  var form = $('pm-form');
+  var pick = form.elements.step;
+  function fillPick() {
+    pick.textContent = '';
+    pick.appendChild(new Option('General, not tied to a step', ''));
+    STEPS.forEach(function (s) { pick.appendChild(new Option(where(s.id), s.id)); });
+  }
+  fillPick();
+  function openForm(stepId) {
+    form.hidden = false;
+    pick.value = stepId || '';
+    if (!form.elements.date.value) { form.elements.date.value = new Date().toISOString().slice(0, 10); }
+    if (form.scrollIntoView) { form.scrollIntoView({ block: 'center' }); }
+    form.elements.title.focus();
+  }
+  $('pm-add').addEventListener('click', function () { if (form.hidden) { openForm(''); } else { form.hidden = true; } });
+  $('pm-cancel').addEventListener('click', function () { form.hidden = true; });
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var f = form.elements;
+    local.drafts.push({ date: f.date.value, kind: f.kind.value, step: f.step.value, title: f.title.value.trim(), body: f.body.value.trim() });
+    saveLocal();
+    form.reset();
+    form.hidden = true;
+    render();
+  });
+
+  render();
+  pullCards().then(render);
+  if (SYNC) {
+    pull().then(render);
+    startPolling();
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) { pull().then(function (changed) { if (changed) { render(); } }); }
+    });
+  }
+})();
+</script>
