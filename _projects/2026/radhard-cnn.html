@@ -39,7 +39,6 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
 .pm-track { margin: 1.5rem 0 0; }
 .pm-track__head { display: flex; align-items: baseline; gap: 0.6rem; }
 .pm-track__head h3 { margin: 0; font-size: 1.1em; }
-.pm-count { font-size: 0.8em; opacity: 0.7; }
 .pm-goal { margin: 0.1rem 0 0.5rem; font-size: 0.85em; opacity: 0.75; }
 .pm .pm-path { list-style: none; margin: 0; padding: 0 0 0 0.8rem; display: flex; flex-wrap: wrap; gap: 0.6rem 0.8rem; }
 .pm .pm-path li { margin: 0; }
@@ -77,6 +76,10 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
 .pm-entry header a { cursor: pointer; }
 .pm-entry h4 { margin: 0.1rem 0 0.25rem; font-size: 1em; }
 .pm-entry p { margin: 0; }
+.pm-entry p + p { margin-top: 0.4rem; }
+.pm .pm-list { margin: 0.1rem 0 0.2rem; padding-left: 1.1rem; font-size: 0.92em; }
+.pm .pm-list li { margin: 0.05rem 0; }
+.pm-entry p.pm-topic { margin-top: 0.4rem; font-size: 0.9em; font-weight: 600; }
 .pm-entry[data-k="reference"] { border-left-color: var(--pm-later); }
 .pm .pm-links { margin: 0.35rem 0 0; padding-left: 1.1rem; font-size: 0.9em; }
 .pm .pm-links li { margin: 0.15rem 0; }
@@ -139,6 +142,18 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
   }
 
   /* the subset of TOML that hw/pm.py reads: [track], [track.step] and [[log]] tables; strings, """ paragraphs, lists of strings */
+  /* lines join into one block. A new block starts at a blank line, at a "- " bullet, and at an unindented line after a bullet (the next topic) */
+  function fold(text) {
+    var blocks = [], fresh = true, bullet = false;
+    String(text).split('\n').forEach(function (raw) {
+      var line = raw.replace(/\s+/g, ' ').trim(), isBullet = line.slice(0, 2) === '- ';
+      if (!line) { fresh = true; }
+      else if (isBullet || fresh || (bullet && !/^\s/.test(raw))) { blocks.push(line); fresh = false; bullet = isBullet; }
+      else { blocks[blocks.length - 1] += ' ' + line; }
+    });
+    return blocks.join('\n');
+  }
+
   function parseCards(text) {
     var tracks = [], log = [], cur = null, lines = text.split(/\r?\n/), n = 0, m;
     function fail(what) { throw new Error('line ' + n + ' ' + what); }
@@ -172,7 +187,7 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
           if (n >= lines.length) { fail('has an unclosed """'); }
           v += '\n' + lines[n++];
         }
-        cur[k] = v.split('"""')[0].replace(/\s+/g, ' ').trim();
+        cur[k] = fold(v.split('"""')[0]);
         continue;
       }
       while (v.charAt(0) === '[' && !/\]$/.test(v.trim())) {
@@ -284,7 +299,7 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
   function allNotes() {
     /* the file is oldest first; the sort is stable, so the newest of a day leads */
     var all = THREAD.slice().reverse().concat(local.drafts.map(function (d, i) {
-      return { date: d.date, kind: d.kind, step: d.step, title: d.title, body: d.body, draft: i };
+      return { date: d.date, kind: d.kind, step: d.step, title: d.title, body: fold(d.body), draft: i };
     }));
     all.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
     return all;
@@ -517,7 +532,27 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
     }
     art.appendChild(head);
     art.appendChild(el('h4', null, e.title));
-    art.appendChild(el('p', null, e.body));
+    /* text whose last word is a URL becomes a link; a line that leads a list is its topic */
+    function put(node, text) {
+      var u = /^(?:(.*\S)\s+)?(https?:\/\/\S+)$/.exec(text);
+      if (!u) { node.textContent = text; return node; }
+      var a = el('a', null, u[1] || u[2]);
+      a.href = u[2];
+      a.target = '_blank';
+      a.rel = 'noopener';
+      node.appendChild(a);
+      return node;
+    }
+    var list = null, parts = String(e.body || '').split('\n').filter(Boolean);
+    parts.forEach(function (b, i) {
+      if (b.slice(0, 2) !== '- ') {
+        list = null;
+        art.appendChild(put(el('p', (parts[i + 1] || '').slice(0, 2) === '- ' ? 'pm-topic' : null), b));
+        return;
+      }
+      if (!list) { list = el('ul', 'pm-list'); art.appendChild(list); }
+      list.appendChild(put(el('li'), b.slice(2)));
+    });
     if (e.links && e.links.length) {
       var list = el('ul', 'pm-links');
       e.links.forEach(function (l) {
@@ -594,11 +629,9 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
     host.textContent = '';
     TRACKS.forEach(function (tr) {
       var steps = tr.steps || [];
-      var done = steps.filter(function (s) { return val(s, 'status') === 'done'; }).length;
       var sec = el('section', 'pm-track');
       var head = el('div', 'pm-track__head');
       head.appendChild(el('h3', null, tr.title));
-      head.appendChild(el('span', 'pm-count', done + ' of ' + steps.length + ' done'));
       sec.appendChild(head);
       if (tr.goal) { sec.appendChild(el('p', 'pm-goal', tr.goal)); }
 
