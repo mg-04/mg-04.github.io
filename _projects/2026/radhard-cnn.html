@@ -15,6 +15,7 @@ cards:
   repo: mg-04/yolov8-project
   branch: main
   path: hw/blocks.toml
+  owners: hw/owners.toml
 sync:
   repo: mg-04/mg-04.github.io
   branch: pm-state
@@ -70,8 +71,7 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
 
 .pm-entry { border-left: 3px solid var(--global-border-color); padding: 0.1rem 0 0.1rem 0.8rem; margin: 0.8rem 0; }
 .pm-entry[data-k="result"] { border-left-color: var(--pm-done); } .pm-entry[data-k="decision"] { border-left-color: var(--pm-doing); }
-.pm-entry[data-k="question"] { border-left-color: var(--pm-review); } .pm-entry[data-k="meeting"] { border-left-color: var(--pm-later); }
-.pm-entry[data-k="finding"] { border-left-color: var(--pm-next); }
+.pm-entry[data-k="question"] { border-left-color: var(--pm-review); }
 .pm-entry header { font-size: 0.8em; opacity: 0.75; }
 .pm-entry header a { cursor: pointer; }
 .pm-entry h4 { margin: 0.1rem 0 0.25rem; font-size: 1em; }
@@ -79,7 +79,7 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
 .pm-entry p + p { margin-top: 0.4rem; }
 .pm .pm-list { margin: 0.1rem 0 0.2rem; padding-left: 1.1rem; font-size: 0.92em; }
 .pm .pm-list li { margin: 0.05rem 0; }
-.pm-entry p.pm-topic { margin-top: 0.4rem; font-size: 0.9em; font-weight: 600; }
+.pm p.pm-topic { margin-top: 0.4rem; font-size: 0.9em; font-weight: 600; }
 .pm-entry[data-k="reference"] { border-left-color: var(--pm-later); }
 .pm .pm-links { margin: 0.35rem 0 0; padding-left: 1.1rem; font-size: 0.9em; }
 .pm .pm-links li { margin: 0.15rem 0; }
@@ -91,7 +91,7 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
 </style>
 
 <div class="pm" id="pm">
-<p>Each row is one line of work, read left to right: the research, the decision it feeds, then the hardware. Click a step for its notes, status and owner.</p>
+<p>Each row is one line of work, read left to right: the research, the decision it feeds, then the hardware. Click a step for its notes, status and owner.{% if page.cards.owners %} To take a step, click Assign on it and run the command shown, or put your name on its line in <a href="https://github.com/{{ page.cards.repo }}/edit/{{ page.cards.branch }}/{{ page.cards.owners }}">owners.toml</a> and commit.{% endif %}</p>
 
 <div class="pm-box" id="pm-sync" hidden></div>
 <div class="pm-bar"><span class="pm-lab">Show</span><div class="pm-bar" id="pm-f-focus"></div></div>
@@ -99,14 +99,14 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
 <div class="pm-box" id="pm-edits" hidden></div>
 
 <div id="pm-tracks"></div>
-<p class="pm-legend">Colour is status: green done, teal in progress, amber in review, blue up next, red waiting on another row, grey later.</p>
+<p class="pm-legend">Colour is status: green done, teal in progress, amber in review, blue up next, red waiting on another row, grey todo.</p>
 
 <h2 id="pm-log-h">Research log</h2>
 <div class="pm-bar"><span class="pm-lab">Kind</span><div class="pm-bar" id="pm-f-kind"></div>
   <button class="pm-chip" id="pm-add" type="button">+ Add note</button></div>
 <form class="pm-form" id="pm-form" hidden>
   <input name="date" type="date" required aria-label="Date">
-  <select name="kind" aria-label="Kind"><option>result</option><option>finding</option><option>question</option><option>decision</option><option>meeting</option><option>reference</option></select>
+  <select name="kind" aria-label="Kind"><option value="result">Result</option><option value="question">Question</option><option value="decision">Decision</option><option value="reference">Reference</option></select>
   <select name="step" aria-label="Attach to a step"></select>
   <input name="title" placeholder="Title" required aria-label="Title">
   <textarea name="body" rows="3" placeholder="What was learned, decided or asked" required aria-label="Body"></textarea>
@@ -126,8 +126,12 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
   var LOCAL = {{ site.data.radhard_cnn.local | jsonify }};
   var SYNC = {{ page.sync | jsonify }};
   var CARDS_KEY = 'radhard-cnn-pm-cards';
+  var OWNERS_KEY = 'radhard-cnn-pm-owners';
+  var RAW = CARDS ? 'https://raw.githubusercontent.com/' + CARDS.repo + '/' + CARDS.branch + '/' : '';
+  var OWNERS_EDIT = CARDS && CARDS.owners ? 'https://github.com/' + CARDS.repo + '/edit/' + CARDS.branch + '/' + CARDS.owners : '';
   var TYPE_NAME = { research: 'Research', decision: 'Decision', design: 'Design', rtl: 'RTL', hardware: 'Hardware', verify: 'Verify', test: 'Test' };
-  var STATE_NAME = { done: 'done', doing: 'in progress', review: 'in review', next: 'up next', waiting: 'waiting', later: 'later' };
+  var STATE_NAME = { done: 'Done', doing: 'In progress', review: 'In review', next: 'Up next', waiting: 'Waiting', later: 'TODO' };
+  function cap(t) { t = String(t); return t.charAt(0).toUpperCase() + t.slice(1); }
   var CYCLE = ['todo', 'doing', 'review', 'done'];
   var KEY = 'radhard-cnn-pm-v2';
   var AUTH_KEY = 'radhard-cnn-pm-auth';
@@ -210,6 +214,26 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
 
   /* flat index; each step knows its track and the step before it */
   var TRACKS = [], byId = {}, STEPS = [], THREAD = [];
+  /* who owns each step: the chip repo's owners.toml, one `track.step = "name"` per line. Until it is read, the names in DATA. */
+  var OWN = {}, ownersText = null;
+  ((DATA && DATA.tracks) || []).forEach(function (tr) {
+    (tr.steps || []).forEach(function (s) { if (s.owner) { OWN[s.id] = s.owner; } });
+  });
+  function useOwners(text) {
+    var own = {}, m, re = /^\s*([\w-]+\.[\w-]+)\s*=\s*"([^"]*)"/gm;
+    while ((m = re.exec(text))) { own[m[1]] = m[2].trim(); }
+    OWN = own;
+    ownersText = text;
+    STEPS.forEach(function (s) { s.owner = OWN[s.id] || ''; });
+  }
+  /* owners.toml, overlaid by a name set on this page that has not reached the file yet */
+  function owner(s) {
+    var e = local.edits[s.id];
+    return e && e.owner != null ? e.owner : (s.owner || '');
+  }
+  function names(s) {
+    return owner(s).split(',').map(function (n) { return n.trim(); }).filter(Boolean);
+  }
   function adopt(data) {
     TRACKS = (data && data.tracks) || [];
     THREAD = (data && data.log) || [];
@@ -219,6 +243,7 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
       (tr.steps || []).forEach(function (s, i) {
         s.track = tr;
         s.prev = i ? tr.steps[i - 1] : null;
+        s.owner = OWN[s.id] || '';
         byId[s.id] = s;
         STEPS.push(s);
       });
@@ -235,9 +260,14 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
   adopt(DATA);
   if (LOCAL) {
     useCards(LOCAL.toml, 'local');
+    useOwners(LOCAL.owners || '');
   } else if (CARDS) {
     /* what the last visit fetched, so a stale build copy does not flash first */
-    try { var kept = localStorage.getItem(CARDS_KEY); if (kept) { useCards(kept, 'kept'); } } catch (e) { /* no storage */ }
+    try {
+      var kept = localStorage.getItem(CARDS_KEY), keptOwners = localStorage.getItem(OWNERS_KEY);
+      if (kept) { useCards(kept, 'kept'); }
+      if (keptOwners != null) { useOwners(keptOwners); }
+    } catch (e) { /* no storage */ }
   }
 
   var local = {};
@@ -287,11 +317,23 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
   }
   function label(s) {
     var st = state(s);
-    return s.type === 'decision' && st === 'done' ? 'decided' : STATE_NAME[st];
+    return s.type === 'decision' && st === 'done' ? 'Decided' : STATE_NAME[st];
   }
   function where(id) {
     var s = byId[id];
     return s ? s.track.title + ' › ' + s.title : '';
+  }
+  /* path prefix, relative to hw/, and the heading its files are listed under */
+  var FILE_GROUPS = [['rtl/', 'RTL'], ['verif/src/', 'Testbench'], ['verif/', 'Testbench'], ['model/', 'Model'], ['syn/src/', 'Synthesis'], ['syn/', 'Synthesis'],
+                     ['../analysis/', 'Analysis'], ['../src/', 'Software']];
+  /* a step's files are relative to the folder that holds blocks.toml */
+  function fileUrl(f) {
+    if (!CARDS) { return ''; }
+    var parts = [];
+    (CARDS.path.replace(/[^\/]*$/, '') + f).split('/').forEach(function (seg) {
+      if (seg === '..') { parts.pop(); } else if (seg && seg !== '.') { parts.push(seg); }
+    });
+    return 'https://github.com/' + CARDS.repo + '/blob/' + CARDS.branch + '/' + parts.join('/');
   }
   function notesFor(id) {
     return allNotes().filter(function (e) { return e.step === id; });
@@ -351,7 +393,7 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
     if (LOCAL || !CARDS) { return false; }
     var from = CARDS.repo + ', branch ' + CARDS.branch;
     try {
-      var res = await fetch('https://raw.githubusercontent.com/' + CARDS.repo + '/' + CARDS.branch + '/' + CARDS.path, { cache: 'no-cache' });
+      var res = await fetch(RAW + CARDS.path, { cache: 'no-cache' });
       if (!res.ok) { cardsMsg = res.status === 404 ? CARDS.path + ' is not in ' + from + ' yet' : 'GitHub returned ' + res.status + ' for ' + CARDS.path; return false; }
       var text = await res.text();
       if (text === cardsText) { cardsFrom = 'repo'; cardsMsg = ''; return false; }
@@ -361,6 +403,20 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
       fillPick();
       return true;
     } catch (e) { cardsMsg = 'cannot reach GitHub for ' + CARDS.path; return false; }
+  }
+
+  async function pullOwners() {
+    if (LOCAL || !CARDS || !CARDS.owners) { return false; }
+    try {
+      var res = await fetch(RAW + CARDS.owners, { cache: 'no-cache' });
+      if (!res.ok) { return false; }
+      var text = await res.text();
+      if (text === ownersText) { return false; }
+      useOwners(text);
+      pruneEdits();
+      try { localStorage.setItem(OWNERS_KEY, text); } catch (e) { /* no storage */ }
+      return true;
+    } catch (e) { return false; }
   }
 
   async function makeBranch() {
@@ -438,9 +494,10 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
   }
 
   function setEdit(s, field, value) {
-    if (live()) { push(s, field, value); return; }
+    /* an owner is never pushed: it goes into owners.toml by command or on GitHub */
+    if (field !== 'owner' && live()) { push(s, field, value); return; }
     var e = local.edits[s.id] || {};
-    if (value === shared(s, field)) { delete e[field]; } else { e[field] = value; }
+    if (value === (field === 'owner' ? s.owner || '' : shared(s, field))) { delete e[field]; } else { e[field] = value; }
     if (Object.keys(e).length) { local.edits[s.id] = e; } else { delete local.edits[s.id]; }
     saveLocal();
     render();
@@ -471,20 +528,28 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
   }
 
   function renderEdits() {
-    var host = $('pm-edits'), lines = [];
-    if (!live()) {
-      Object.keys(local.edits).forEach(function (id) {
-        var e = local.edits[id];
-        if (!byId[id]) { return; }
-        if (e.status != null) { lines.push('./pm.py set ' + id + ' status ' + e.status); }
-        if (e.owner != null) { lines.push('./pm.py set ' + id + ' owner ' + (e.owner || '""')); }
-      });
-    }
+    var host = $('pm-edits'), lines = [], owned = false;
+    Object.keys(local.edits).forEach(function (id) {
+      var e = local.edits[id];
+      if (!byId[id]) { return; }
+      if (e.status != null && !live()) { lines.push('./pm.py set ' + id + ' status ' + e.status); }
+      if (e.owner != null) { owned = true; lines.push('./pm.py set ' + id + ' owner "' + e.owner.replace(/"/g, "'") + '"'); }
+    });
     host.hidden = !lines.length;
     if (!lines.length) { return; }
     host.textContent = '';
-    host.appendChild(el('div', null, lines.length + ' change' + (lines.length > 1 ? 's' : '') +
-      ' saved in this browser only. Connect above to share changes live, or run these in hw/ of the chip repo:'));
+    var say = el('div', null, lines.length + ' change' + (lines.length > 1 ? 's' : '') +
+      ' saved in this browser only. To share, run in hw/ of the chip repo, then commit and push');
+    if (owned && OWNERS_EDIT) {
+      say.appendChild(document.createTextNode(', or put the names in '));
+      var link = el('a', null, 'owners.toml on GitHub');
+      link.href = OWNERS_EDIT;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      say.appendChild(link);
+    }
+    say.appendChild(document.createTextNode(':'));
+    host.appendChild(say);
     host.appendChild(el('pre', null, lines.join('\n')));
     var bar = el('div', 'pm-bar');
     var copy = el('button', 'pm-chip', 'Copy commands');
@@ -501,7 +566,7 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
   }
 
   function dimmed(s) {
-    if (filt.owner !== 'all' && val(s, 'owner') !== filt.owner) { return true; }
+    if (filt.owner !== 'all' && (filt.owner ? names(s).indexOf(filt.owner) < 0 : names(s).length)) { return true; }
     if (filt.focus === 'now') {
       var st = state(s);
       return !(st === 'next' || st === 'doing' || st === 'review');
@@ -520,10 +585,36 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
     if (node && node.scrollIntoView) { node.scrollIntoView({ block: 'center' }); }
   }
 
+  /* paragraphs and "- " bullets, as fold() leaves them. Text whose last word is a URL becomes a link;
+     a short line that leads a list is its topic */
+  function prose(host, text) {
+    function put(node, t) {
+      var u = /^(?:(.*\S)\s+)?(https?:\/\/\S+)$/.exec(t);
+      if (!u) { node.textContent = t; return node; }
+      var a = el('a', null, u[1] || u[2]);
+      a.href = u[2];
+      a.target = '_blank';
+      a.rel = 'noopener';
+      node.appendChild(a);
+      return node;
+    }
+    var list = null, parts = String(text || '').split('\n').filter(Boolean);
+    parts.forEach(function (b, i) {
+      if (b.slice(0, 2) !== '- ') {
+        list = null;
+        var topic = (parts[i + 1] || '').slice(0, 2) === '- ' && b.length <= 60;
+        host.appendChild(put(el('p', topic ? 'pm-topic' : null), b));
+        return;
+      }
+      if (!list) { list = el('ul', 'pm-list'); host.appendChild(list); }
+      list.appendChild(put(el('li'), b.slice(2)));
+    });
+  }
+
   function entryEl(e, showWhere) {
     var art = el('article', 'pm-entry');
     art.setAttribute('data-k', e.kind);
-    var head = el('header', null, String(e.date).slice(0, 10) + ' · ' + e.kind + (e.draft != null ? ' · not published' : ''));
+    var head = el('header', null, String(e.date).slice(0, 10) + ' · ' + cap(e.kind) + (e.draft != null ? ' · Not published' : ''));
     if (showWhere && e.step && byId[e.step]) {
       head.appendChild(document.createTextNode(' · '));
       var a = el('a', null, where(e.step));
@@ -532,27 +623,7 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
     }
     art.appendChild(head);
     art.appendChild(el('h4', null, e.title));
-    /* text whose last word is a URL becomes a link; a line that leads a list is its topic */
-    function put(node, text) {
-      var u = /^(?:(.*\S)\s+)?(https?:\/\/\S+)$/.exec(text);
-      if (!u) { node.textContent = text; return node; }
-      var a = el('a', null, u[1] || u[2]);
-      a.href = u[2];
-      a.target = '_blank';
-      a.rel = 'noopener';
-      node.appendChild(a);
-      return node;
-    }
-    var list = null, parts = String(e.body || '').split('\n').filter(Boolean);
-    parts.forEach(function (b, i) {
-      if (b.slice(0, 2) !== '- ') {
-        list = null;
-        art.appendChild(put(el('p', (parts[i + 1] || '').slice(0, 2) === '- ' ? 'pm-topic' : null), b));
-        return;
-      }
-      if (!list) { list = el('ul', 'pm-list'); art.appendChild(list); }
-      list.appendChild(put(el('li'), b.slice(2)));
-    });
+    prose(art, e.body);
     if (e.links && e.links.length) {
       var list = el('ul', 'pm-links');
       e.links.forEach(function (l) {
@@ -587,16 +658,17 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
     });
     head.appendChild(pill);
     head.appendChild(el('strong', 'pm-grow', s.title));
-    var own = el('button', 'pm-owner', val(s, 'owner') || 'assign');
+    var own = el('button', 'pm-owner', owner(s) || 'Assign');
     own.type = 'button';
+    own.title = 'Click to change the owner';
     own.addEventListener('click', function () {
-      var name = window.prompt('Who owns "' + s.title + '"? Leave empty to unassign.', val(s, 'owner'));
+      var name = window.prompt('Who owns "' + s.title + '"? Several people: aditi, ananya. Leave empty to unassign.', owner(s));
       if (name != null) { setEdit(s, 'owner', name.trim()); }
     });
     head.appendChild(own);
     box.appendChild(head);
 
-    if (s.note) { box.appendChild(el('p', null, s.note)); }
+    prose(box, s.note);
     var needs = (s.needs || []).filter(function (n) { return byId[n]; });
     if (needs.length) {
       var p = el('p', 'pm-meta', 'Also needs: ');
@@ -608,7 +680,21 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
       });
       box.appendChild(p);
     }
-    if (s.files && s.files.length) { box.appendChild(el('p', 'pm-meta', 'Files: ' + s.files.join(', '))); }
+    if (s.files && s.files.length) {
+      /* one bulleted group per kind of file, in the order the kinds first appear */
+      var fbox = el('div', 'pm-files'), lists = {};
+      s.files.forEach(function (f) {
+        var g = FILE_GROUPS.filter(function (x) { return f.indexOf(x[0]) === 0; })[0] || ['', 'Other'];
+        if (!lists[g[1]]) {
+          fbox.appendChild(el('p', 'pm-topic', g[1]));
+          lists[g[1]] = fbox.appendChild(el('ul', 'pm-list'));
+        }
+        var url = fileUrl(f), a = el(url ? 'a' : 'span', null, f.slice(g[0].length).replace(/^(\.\.\/)+/, ''));
+        if (url) { a.href = url; a.target = '_blank'; a.rel = 'noopener'; }
+        lists[g[1]].appendChild(el('li')).appendChild(a);
+      });
+      box.appendChild(fbox);
+    }
     var r = remote.items[s.id];
     if (r && r.at) {
       box.appendChild(el('p', 'pm-meta', 'Last changed ' + r.at.slice(0, 16).replace('T', ' ') + ' UTC' + (r.by ? ' by ' + r.by : '')));
@@ -645,7 +731,7 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
         li.appendChild(el('b', null, s.title));
         var foot = el('span', 'pm-foot', label(s));
         var extra = [];
-        if (val(s, 'owner')) { extra.push(val(s, 'owner')); }
+        if (owner(s)) { extra.push(owner(s)); }
         var n = notesFor(s.id).length;
         if (n) { extra.push(n + (n > 1 ? ' notes' : ' note')); }
         if (extra.length) { foot.appendChild(el('i', null, ' · ' + extra.join(' · '))); }
@@ -663,7 +749,7 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
   function renderLog() {
     var all = allNotes(), kinds = {};
     all.forEach(function (e) { kinds[e.kind] = 1; });
-    chips($('pm-f-kind'), 'kind', [['all', 'All']].concat(Object.keys(kinds).sort().map(function (k) { return [k, k]; })), render);
+    chips($('pm-f-kind'), 'kind', [['all', 'All']].concat(Object.keys(kinds).sort().map(function (k) { return [k, cap(k)]; })), render);
     var host = $('pm-entries');
     host.textContent = '';
     all.forEach(function (e) {
@@ -693,7 +779,7 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
 
   function render() {
     var owners = {};
-    STEPS.forEach(function (s) { var o = val(s, 'owner'); if (o) { owners[o] = 1; } });
+    STEPS.forEach(function (s) { names(s).forEach(function (o) { owners[o] = 1; }); });
     if (filt.owner !== 'all' && filt.owner !== '' && !owners[filt.owner]) { filt.owner = 'all'; }
     chips($('pm-f-focus'), 'focus', [['all', 'Everything'], ['now', 'In progress and up next']], render);
     chips($('pm-f-owner'), 'owner', [['all', 'All'], ['', 'Unassigned']].concat(Object.keys(owners).sort().map(function (o) { return [o, o]; })), render);
@@ -732,7 +818,7 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
   });
 
   render();
-  pullCards().then(render);
+  Promise.all([pullCards(), pullOwners()]).then(render);
   if (SYNC) {
     pull().then(render);
     startPolling();
