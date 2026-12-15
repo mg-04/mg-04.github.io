@@ -15,7 +15,7 @@ cards:
   repo: mg-04/yolov8-project
   branch: main
   path: hw/blocks.toml
-  owners: hw/owners.toml
+  owners: owners.toml
 sync:
   repo: mg-04/mg-04.github.io
   branch: pm-state
@@ -87,10 +87,21 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
 .pm-form input, .pm-form select, .pm-form textarea { font: inherit; font-size: 0.9em; padding: 0.3rem 0.5rem; border: 1px solid var(--global-border-color);
             border-radius: 6px; background: var(--global-bg-color); color: var(--global-text-color); }
 .pm-legend, .pm-src { font-size: 0.8em; opacity: 0.7; }
+.pm-cta { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.6rem; margin: 0 0 1.1rem; }
+.pm .pm-cta a { display: block; min-width: 0; padding: 0.7rem 0.95rem; border: 1px solid var(--global-border-color); border-radius: 8px; text-decoration: none; color: var(--global-text-color); }
+.pm .pm-cta a:hover { border-color: var(--pm-doing); }
+.pm-cta b { display: block; font-size: 1.05em; color: var(--pm-doing); }
+.pm-cta span { display: block; font-size: 0.85em; opacity: 0.75; }
+.pm .pm-cta a.is-main { background: var(--pm-doing); border-color: var(--pm-doing); }
+.pm-cta a.is-main b, .pm-cta a.is-main span { color: var(--global-bg-color); opacity: 1; }
 .pm [hidden] { display: none !important; }
 </style>
 
 <div class="pm" id="pm">
+<div class="pm-cta">
+  <a class="is-main" href="https://claude.ai/artifact/MDFHVxUWta1jqd9MKk34Kv"><b>Design overview &rarr;</b><span>what the chip is and how it is protected, with diagrams</span></a>
+  <a href="https://claude.ai/artifact/PaQ535jDTSBX49g3Jr6jzm"><b>Getting started &rarr;</b><span>from a fresh clone to passing tests</span></a>
+</div>
 <p>Each row is one line of work, read left to right: the research, the decision it feeds, then the hardware. Click a step for its notes, status and owner.{% if page.cards.owners %} To take a step, click Assign on it and run the command shown, or put your name on its line in <a href="https://github.com/{{ page.cards.repo }}/edit/{{ page.cards.branch }}/{{ page.cards.owners }}">owners.toml</a> and commit.{% endif %}</p>
 
 <div class="pm-box" id="pm-sync" hidden></div>
@@ -219,6 +230,7 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
   ((DATA && DATA.tracks) || []).forEach(function (tr) {
     (tr.steps || []).forEach(function (s) { if (s.owner) { OWN[s.id] = s.owner; } });
   });
+  var BUILD_OWN = OWN;
   function useOwners(text) {
     var own = {}, m, re = /^\s*([\w-]+\.[\w-]+)\s*=\s*"([^"]*)"/gm;
     while ((m = re.exec(text))) { own[m[1]] = m[2].trim(); }
@@ -394,7 +406,7 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
     var from = CARDS.repo + ', branch ' + CARDS.branch;
     try {
       var res = await fetch(RAW + CARDS.path, { cache: 'no-cache' });
-      if (!res.ok) { cardsMsg = res.status === 404 ? CARDS.path + ' is not in ' + from + ' yet' : 'GitHub returned ' + res.status + ' for ' + CARDS.path; return false; }
+      if (!res.ok) { cardsMsg = res.status === 404 ? 'GitHub has no public ' + CARDS.path + ' in ' + from : 'GitHub returned ' + res.status + ' for ' + CARDS.path; return false; }
       var text = await res.text();
       if (text === cardsText) { cardsFrom = 'repo'; cardsMsg = ''; return false; }
       if (!useCards(text, 'repo')) { return false; }
@@ -818,7 +830,17 @@ html[data-theme="dark"] .pm { --pm-later: #7d838c; --pm-next: #7fd0e6; --pm-doin
   });
 
   render();
-  Promise.all([pullCards(), pullOwners()]).then(render);
+  /* GitHub unreachable (or the chip repo private): use the site build's copy, not a browser's older fetch */
+  function fallBack() {
+    if (LOCAL || !CARDS || cardsFrom === 'repo') { return; }
+    OWN = BUILD_OWN;
+    ownersText = null;
+    adopt(DATA);
+    cardsFrom = 'build';
+    try { localStorage.removeItem(CARDS_KEY); localStorage.removeItem(OWNERS_KEY); } catch (e) { /* no storage */ }
+    fillPick();
+  }
+  Promise.all([pullCards(), pullOwners()]).then(fallBack).then(render);
   if (SYNC) {
     pull().then(render);
     startPolling();

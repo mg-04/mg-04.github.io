@@ -10,17 +10,17 @@
      "title": "Survey protection schemes",
      "type": "research",
      "status": "done",
-     "owner": "",
+     "owner": "Ming",
      "note": "Duplication, activation clipping, interval shadow, output bound and ABFT compared in analysis/fp16.",
      "needs": [],
      "files": []
     },
     {
      "id": "datapath.mechanism",
-     "title": "Choose ABFT",
+     "title": "Confirm ABFT",
      "type": "decision",
      "status": "doing",
-     "owner": "",
+     "owner": "Ming",
      "note": "Checksum-based check, proposed. Confirmed with Ken.",
      "needs": [],
      "files": []
@@ -30,8 +30,8 @@
      "title": "ABFT on FP",
      "type": "research",
      "status": "doing",
-     "owner": "",
-     "note": "An exact check needs a fixed-point accumulator of 42 to 58 bits. Left: rerun on the weights the chip loads, and simulate the checksum on the real loop order.",
+     "owner": "Ming",
+     "note": "An exact check needs a fixed-point accumulator of 42 to 58 bits.\n- TODO: rerun on the weights the chip loads, and simulate the checksum on the real loop order.",
      "needs": [],
      "files": []
     },
@@ -40,8 +40,8 @@
      "title": "MAC lanes",
      "type": "decision",
      "status": "todo",
-     "owner": "",
-     "note": "Proposed: FP16 storage, about 60-bit exact accumulator, lanes across output channels so the checksum also covers weights. Input activations still need their own cover.",
+     "owner": "Angela",
+     "note": "How large shall we make the MAC lanes?\n- Proposed: 1x16 lanes across output channels plus 2 checksum lanes\n- + about 60-bit exact accumulator in the end\n- Can also make it nx(16+2check) lanes\n- Discuss with km potentially",
      "needs": [],
      "files": []
     },
@@ -90,7 +90,7 @@
      "title": "Survey weight protection",
      "type": "research",
      "status": "done",
-     "owner": "",
+     "owner": "Ming",
      "note": "ECC, range checks, check bits hidden in the mantissa, per-channel checksums. Range check: the top exponent bit is never set in a trained weight; a per-channel bound catches most of the rest.",
      "needs": [],
      "files": [
@@ -105,7 +105,7 @@
      "title": "Checked read path",
      "type": "rtl",
      "status": "done",
-     "owner": "",
+     "owner": "Silvia",
      "note": "Range check and ECC on every weight read. Implemented and verified.",
      "needs": [],
      "files": [
@@ -123,7 +123,7 @@
      "title": "Mantissa check-bit cost",
      "type": "research",
      "status": "done",
-     "owner": "",
+     "owner": "Ming",
      "note": "Hiding check bits in the low mantissa bits. 2 bits: 4 of 638 detections change. 5 bits: roughly 4 to 7 percent.",
      "needs": [],
      "files": []
@@ -133,7 +133,7 @@
      "title": "Multi-bit prootectioon",
      "type": "research",
      "status": "todo",
-     "owner": "",
+     "owner": "Marina",
      "note": "Compare the modes when several bits flip at once.",
      "needs": [],
      "files": [
@@ -143,10 +143,10 @@
     },
     {
      "id": "weights.modes",
-     "title": "Choose protectino mode*s* and ECC width",
+     "title": "Choose protection mode*s* and ECC width",
      "type": "decision",
      "status": "todo",
-     "owner": "",
+     "owner": "Marina",
      "note": "Extra SRAM bits, not area. ECC per 16-bit weight adds 6 check bits (37.5 percent); per 128-bit row adds 9 (7 percent) but corrects one bit per row instead of one per weight. Biases need a separate choice; see the note.",
      "needs": [],
      "files": []
@@ -173,7 +173,7 @@
      "title": "Survey host options",
      "type": "research",
      "status": "todo",
-     "owner": "",
+     "owner": "Shirley",
      "note": "Hardened cores, on the die or on the board, and what the group can reuse.",
      "needs": [],
      "files": []
@@ -183,7 +183,7 @@
      "title": "SPI or rad-hard CPU",
      "type": "decision",
      "status": "todo",
-     "owner": "",
+     "owner": "Shirley",
      "note": "",
      "needs": [],
      "files": []
@@ -234,7 +234,7 @@
      "title": "Sequencer and top",
      "type": "rtl",
      "status": "done",
-     "owner": "",
+     "owner": "Ming",
      "note": "",
      "needs": [],
      "files": [
@@ -249,7 +249,7 @@
      "title": "Loop order and kernels",
      "type": "decision",
      "status": "todo",
-     "owner": "",
+     "owner": "Angela",
      "note": "Find the loop order to maximize our MAC unit usage (depends on the layers of YOLO) and minimize addressing overhead\n- Also memory banking and partitioning\n- Communication schedule with the host",
      "needs": [],
      "files": []
@@ -259,7 +259,7 @@
      "title": "Addressing",
      "type": "rtl",
      "status": "todo",
-     "owner": "",
+     "owner": "Angela",
      "note": "Address generation and the activation window.",
      "needs": [
       "datapath.format"
@@ -303,7 +303,7 @@
      "title": "Fault model",
      "type": "research",
      "status": "done",
-     "owner": "",
+     "owner": "Ming",
      "note": "From the software campaigns. 18,432 injections: risk concentrates in the top exponent bit, and most  other corruption is silent.",
      "needs": [],
      "files": [
@@ -318,7 +318,7 @@
      "title": "Weight-read injector (XOR)",
      "type": "rtl",
      "status": "done",
-     "owner": "",
+     "owner": "Silvia",
      "note": "",
      "needs": [],
      "files": [
@@ -364,7 +364,7 @@
   {
    "id": "cell",
    "title": "Robust memory cell",
-   "goal": "(km's idea, optioonal) Use a stronger SRAM cell for the bits that matter",
+   "goal": "(km's idea, optional) Use a stronger SRAM cell for the bits that matter",
    "steps": [
     {
      "id": "cell.priorart",
@@ -512,7 +512,7 @@
    "kind": "reference",
    "step": "datapath.survey",
    "title": "Papers behind the compute-path schemes",
-   "body": "ABFT checksum\n- Huang and Abraham, IEEE TC 1984 https://doi.org/10.1109/TC.1984.1676475\n- Zhao et al., FT-CNN, TPDS 2021 https://arxiv.org/abs/2003.12203\nInterval checking, CosmIC chip\n- Tang, Franchetti, Mai et al., HPEC 2025 https://users.ece.cmu.edu/~franzf/papers/2025_HPEC_Tang_L.pdf\nActivation range restriction\n- Chen et al., Ranger, DSN 2021 https://arxiv.org/abs/2003.13874",
+   "body": "ABFT checksum\n- Huang and Abraham, IEEE TC 1984 https://doi.org/10.1109/TC.1984.1676475\n- Zhao et al., FT-CNN, TPDS 2021 https://arxiv.org/abs/2003.12203\nInterval bound checking, CosmIC chip by Larry\n- Tang, Franchetti, Mai et al., HPEC 2025 https://users.ece.cmu.edu/~franzf/papers/2025_HPEC_Tang_L.pdf\nActivation range restriction\n- Chen et al., Ranger, DSN 2021 https://arxiv.org/abs/2003.13874",
    "links": []
   },
   {
@@ -616,7 +616,7 @@
    "kind": "result",
    "step": "datapath.abft-fp",
    "title": "An exact accumulator for FP needs 42 to 58 bits",
-   "body": "FP16 storage with a **fixed-point accumulator**, rounded once at the end. Weights and activations both reach subnormals in nearly every layer, but the largest accumulated magnitude stays below 2^6, so an exact window fits in about 60 bits for all 64 layers. (Measured on unfused weights, 32 images.)",
+   "body": "FP16 storage with a **fixed-point accumulator**, rounded once at the end.\n- Weights and activations both reach subnormals in nearly every layer, but\nthe largest accumulated magnitude stays below 2^6, so an exact window fits in about 60 bits for all 64 layers.\n- Measured on unfused weights, 32 images.",
    "links": []
   },
   {
@@ -633,6 +633,22 @@
    "step": "weights.modes",
    "title": "Biases need their own protection",
    "body": "How biases differ from weights (fused yolov8n, FP32)\n- 5,728 biases against 3.1 million weights\n- Median magnitude 0.86 against 0.035; 18 percent are 2 or larger, against 0.014 percent\n- A flip is damaging at every exponent bit and the sign, 13 to 24 percent each; in weights one bit dominates\nWhat that does to each scheme\n- Top exponent bit gate: cannot be used, since 18 percent of biases set that bit\n- Exponent range check: blind to the sign, the largest bias failure\n- Check bits in the mantissa: guard one exponent bit, but bias damage is spread over all of them\n- SECDED or a duplicate copy: works, and is cheap because there are so few biases\n- ABFT: catches a wrong bias if the checksum lane preloads a stored sum of the biases\nOpen\n- Rerun in FP16, and decide where biases are stored on the chip\nSource\n- analysis/sentry/README.md, section Biases https://github.com/mg-04/yolov8-project/blob/main/analysis/sentry/README.md#biases",
+   "links": []
+  },
+  {
+   "date": "2026-12-07",
+   "kind": "reference",
+   "step": "engine.loops",
+   "title": "Papers on loop order for CNN accelerators",
+   "body": "Loop unrolling, tiling and interchange on FPGA\n- Zhang et al., FPGA 2015 https://doi.org/10.1145/2684746.2689060\nLoop order against buffer size and memory access\n- Ma et al., FPGA 2017 https://doi.org/10.1145/3020078.3021736",
+   "links": []
+  },
+  {
+   "date": "2026-12-08",
+   "kind": "reference",
+   "step": "datapath.format",
+   "title": "MAC arrays in taped-out CNN accelerators",
+   "body": "One unit per output channel (closest to ours)\n- Origami, 65 nm: sum-of-products units, each owning its output channels https://arxiv.org/abs/1512.04295\nArrays of MAC units\n- Eyeriss, 65 nm: 168 processing elements in a 12 by 14 array https://doi.org/10.1109/JSSC.2016.2616357\n- Moons and Verhelst, 40 nm: 256 parallel processing units https://arxiv.org/abs/1606.05094\n- Envision, 28 nm, its successor https://doi.org/10.1109/ISSCC.2017.7870353\n- Thinker: reconfigurable hybrid neural network processor https://doi.org/10.1109/JSSC.2017.2778281\nOpen RTL to read\n- NVDLA convolution MAC https://github.com/nvdla/hw",
    "links": []
   }
  ]
